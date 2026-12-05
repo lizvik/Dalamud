@@ -678,6 +678,11 @@ internal class LocalPlugin : IAsyncDisposable
         // will need to put this behind some kind of feature flag somewhere.
         config.SharedAssemblies.Add((typeof(Lumina.GameData).Assembly.GetName(), true));
         config.SharedAssemblies.Add((typeof(Lumina.Excel.Sheets.Addon).Assembly.GetName(), true));
+
+        // Pin FFXIVClientStructs and InteropGenerator.Runtime so plugins bundling global copies (e.g. LOCAL_CS)
+        // use Dalamud's CN-adapted struct layouts and signatures instead of mismatched global offsets.
+        config.SharedAssemblies.Add((typeof(FFXIVClientStructs.FFXIV.Client.System.Framework.Framework).Assembly.GetName(), false));
+        config.SharedAssemblies.Add((typeof(InteropGenerator.Runtime.Resolver).Assembly.GetName(), false));
     }
 
     private void EnsureLoader()
