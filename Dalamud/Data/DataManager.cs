@@ -2,11 +2,13 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 
+using Dalamud.Configuration.Internal;
 using Dalamud.Data.Excel;
 using Dalamud.Game;
 using Dalamud.IoC;
 using Dalamud.IoC.Internal;
 using Dalamud.Logging.Internal;
+using Dalamud.Plugin.Internal.Types;
 using Dalamud.Plugin.Services;
 using Dalamud.Utility;
 using Dalamud.Utility.Timing;
@@ -22,11 +24,7 @@ namespace Dalamud.Data;
 /// <summary>
 /// This class provides data for Dalamud-internal features, but can also be used by plugins if needed.
 /// </summary>
-[PluginInterface]
 [ServiceManager.EarlyLoadedService]
-#pragma warning disable SA1015
-[ResolveVia<IDataManager>]
-#pragma warning restore SA1015
 internal sealed class DataManager : IInternalDisposableService, IDataManager
 {
     private static readonly Lumina.Data.Language SupportedExcelLanguage = ClientLanguage.ChineseSimplified.ToLumina();
@@ -230,4 +228,70 @@ internal sealed class DataManager : IInternalDisposableService, IDataManager
 
         public IndexIntegrityResult? IndexIntegrity { get; set; }
     }
+}
+
+/// <summary>
+/// Plugin-scoped version of the <see cref="DataManager"/> service.
+/// </summary>
+[PluginInterface]
+[ServiceManager.ScopedService]
+#pragma warning disable SA1015
+[ResolveVia<IDataManager>]
+#pragma warning restore SA1015
+internal sealed class DataManagerPluginScoped : IServiceType, IDataManager
+{
+    private readonly LocalPlugin localPlugin;
+
+    [ServiceManager.ServiceDependency]
+    private readonly DataManager dataManager = Service<DataManager>.Get();
+
+    [ServiceManager.ServiceDependency]
+    private readonly DalamudConfiguration configuration = Service<DalamudConfiguration>.Get();
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DataManagerPluginScoped"/> class.
+    /// </summary>
+    /// <param name="localPlugin">The plugin that owns this service.</param>
+    internal DataManagerPluginScoped(LocalPlugin localPlugin)
+    {
+        this.localPlugin = localPlugin;
+    }
+
+    /// <inheritdoc/>
+    public ClientLanguage Language =>
+        this.configuration.GetPluginClientLanguageOverride(this.localPlugin.InternalName)
+        ?? this.dataManager.Language;
+
+    /// <inheritdoc/>
+    public GameData GameData => this.dataManager.GameData;
+
+    /// <inheritdoc/>
+    public ExcelModule Excel => this.dataManager.Excel;
+
+    /// <inheritdoc/>
+    public bool HasModifiedGameDataFiles => this.dataManager.HasModifiedGameDataFiles;
+
+    /// <inheritdoc/>
+    public ExcelSheet<T> GetExcelSheet<T>(ClientLanguage? language = null, string? name = null) where T : struct, IExcelRow<T>
+        => this.dataManager.GetExcelSheet<T>(language, name);
+
+    /// <inheritdoc/>
+    public SubrowExcelSheet<T> GetSubrowExcelSheet<T>(ClientLanguage? language = null, string? name = null) where T : struct, IExcelSubrow<T>
+        => this.dataManager.GetSubrowExcelSheet<T>(language, name);
+
+    /// <inheritdoc/>
+    public FileResource? GetFile(string path)
+        => this.dataManager.GetFile(path);
+
+    /// <inheritdoc/>
+    public T? GetFile<T>(string path) where T : FileResource
+        => this.dataManager.GetFile<T>(path);
+
+    /// <inheritdoc/>
+    public Task<T> GetFileAsync<T>(string path, CancellationToken cancellationToken) where T : FileResource
+        => this.dataManager.GetFileAsync<T>(path, cancellationToken);
+
+    /// <inheritdoc/>
+    public bool FileExists(string path)
+        => this.dataManager.FileExists(path);
 }

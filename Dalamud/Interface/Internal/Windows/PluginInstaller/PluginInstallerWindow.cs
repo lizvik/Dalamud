@@ -14,6 +14,7 @@ using CheapLoc;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Configuration.Internal;
 using Dalamud.Console;
+using Dalamud.Game;
 using Dalamud.Game.Command;
 using Dalamud.Game.Player;
 using Dalamud.Interface.Animation.EasingFunctions;
@@ -2820,6 +2821,10 @@ internal class PluginInstallerWindow : Window, IDisposable
                     break;
             }
 
+            this.DrawPluginClientLanguageOverrideMenu(manifest.InternalName, null);
+
+            ImGui.Separator();
+
             if (ImGui.Selectable(Locs.PluginContext_DeletePluginConfig))
             {
                 this.ShowDeletePluginConfigWarningModal(manifest.Name).ContinueWith(t =>
@@ -3256,6 +3261,8 @@ internal class PluginInstallerWindow : Window, IDisposable
                 this.ResortPlugins();
             }
 
+            this.DrawPluginClientLanguageOverrideMenu(plugin.InternalName, plugin);
+
             ImGui.Separator();
 
             // Open plugin folder
@@ -3298,6 +3305,49 @@ internal class PluginInstallerWindow : Window, IDisposable
             }
 
             ImGui.EndPopup();
+        }
+    }
+
+    private void DrawPluginClientLanguageOverrideMenu(string internalName, LocalPlugin? plugin)
+    {
+        var configuration = Service<DalamudConfiguration>.Get();
+        var currentOverride = configuration.GetPluginClientLanguageOverride(internalName);
+
+        var menuLabel = currentOverride.HasValue
+            ? $"{Locs.PluginContext_ClientLanguageOverride} ({currentOverride.Value})###ClientLanguageOverride"
+            : $"{Locs.PluginContext_ClientLanguageOverride}###ClientLanguageOverride";
+
+        if (ImGui.BeginMenu(menuLabel))
+        {
+            if (ImGui.MenuItem(Locs.PluginContext_ClientLanguageDefault, !currentOverride.HasValue))
+                this.SetPluginClientLanguageOverride(internalName, null, plugin);
+
+            ImGui.Separator();
+
+            foreach (var language in (ClientLanguage[])[ClientLanguage.Japanese, ClientLanguage.English, ClientLanguage.German, ClientLanguage.French])
+            {
+                var itemLabel = language == ClientLanguage.Japanese
+                    ? $"{language} ({Locs.PluginContext_ClientLanguageRecommended})"
+                    : language.ToString();
+
+                if (ImGui.MenuItem(itemLabel, currentOverride == language))
+                    this.SetPluginClientLanguageOverride(internalName, language, plugin);
+            }
+
+            ImGui.EndMenu();
+        }
+    }
+
+    private void SetPluginClientLanguageOverride(string internalName, ClientLanguage? language, LocalPlugin? plugin)
+    {
+        var configuration = Service<DalamudConfiguration>.Get();
+        configuration.SetPluginClientLanguageOverride(internalName, language);
+        configuration.QueueSave();
+
+        if (plugin is { IsLoaded: true })
+        {
+            _ = plugin.ReloadAsync().ContinueWith(
+                task => this.DisplayErrorContinuation(task, Locs.ErrorModal_LoadFail(plugin.Name)));
         }
     }
 
@@ -4534,6 +4584,12 @@ internal class PluginInstallerWindow : Window, IDisposable
         public static string PluginContext_OpenConfigFolder => Loc.Localize("InstallerOpenConfigFolder", "Open config folder");
 
         public static string PluginContext_OpenPluginFolder => Loc.Localize("InstallerOpenPluginFolder", "Open plugin folder");
+
+        public static string PluginContext_ClientLanguageOverride => Loc.Localize("InstallerClientLanguageOverride", "Client language override");
+
+        public static string PluginContext_ClientLanguageDefault => Loc.Localize("InstallerClientLanguageDefault", "Default (CN)");
+
+        public static string PluginContext_ClientLanguageRecommended => Loc.Localize("InstallerClientLanguageRecommended", "CN Excel fallback");
 
         #endregion
 

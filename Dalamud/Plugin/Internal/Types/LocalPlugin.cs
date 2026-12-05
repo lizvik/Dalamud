@@ -414,6 +414,14 @@ internal class LocalPlugin : IAsyncDisposable
             this.serviceScope = ioc.GetScope();
             this.serviceScope.RegisterPrivateScopes(this); // Add this LocalPlugin as a private scope, so services can get it
 
+            if (Service<DalamudConfiguration>.Get().GetPluginClientLanguageOverride(this.InternalName) is { } overriddenLanguage)
+            {
+                Log.Information(
+                    "Loading {PluginName} with overridden client language: {Language}",
+                    this.InternalName,
+                    overriddenLanguage);
+            }
+
             Log.Information("Creating plugin instance for {PluginName} (async={IsAsync})", this.InternalName, this.pluginType!.IsAssignableTo(typeof(IAsyncDalamudPlugin)));
             this.instance = await CreatePluginInstance(
                                 this.manifest,

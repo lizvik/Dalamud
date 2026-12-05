@@ -7,6 +7,7 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 
+using Dalamud.Game;
 using Dalamud.Game.Text;
 using Dalamud.Interface;
 using Dalamud.Interface.FontIdentifier;
@@ -545,6 +546,11 @@ internal sealed class DalamudConfiguration : IInternalDisposableService
     public bool ShowBadgesOnTitleScreen { get; set; } = true;
 
     /// <summary>
+    /// Gets or sets a map of plugin internal names to overridden client languages.
+    /// </summary>
+    public Dictionary<string, ClientLanguage> PluginClientLanguageOverrides { get; set; } = [];
+
+    /// <summary>
     /// Load a configuration from the provided path.
     /// </summary>
     /// <param name="path">Path to read from.</param>
@@ -586,6 +592,50 @@ internal sealed class DalamudConfiguration : IInternalDisposableService
         }
 
         return deserialized;
+    }
+
+    /// <summary>
+    /// Gets the overridden client language for a plugin, if configured.
+    /// </summary>
+    /// <param name="internalName">The plugin internal name.</param>
+    /// <returns>The overridden client language, or <see langword="null"/> if not configured.</returns>
+    public ClientLanguage? GetPluginClientLanguageOverride(string? internalName)
+    {
+        if (string.IsNullOrWhiteSpace(internalName) || this.PluginClientLanguageOverrides is null or { Count: 0 })
+            return null;
+
+        if (this.PluginClientLanguageOverrides.TryGetValue(internalName, out var exactMatch))
+            return exactMatch;
+
+        foreach (var (key, value) in this.PluginClientLanguageOverrides)
+        {
+            if (string.Equals(key, internalName, StringComparison.OrdinalIgnoreCase))
+                return value;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Sets or clears the overridden client language for a plugin.
+    /// </summary>
+    /// <param name="internalName">The plugin internal name.</param>
+    /// <param name="language">The overridden client language, or <see langword="null"/> to restore default.</param>
+    public void SetPluginClientLanguageOverride(string internalName, ClientLanguage? language)
+    {
+        if (string.IsNullOrWhiteSpace(internalName))
+            return;
+
+        this.PluginClientLanguageOverrides ??= [];
+
+        var existingKeys = this.PluginClientLanguageOverrides.Keys
+            .Where(k => string.Equals(k, internalName, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        foreach (var key in existingKeys)
+            this.PluginClientLanguageOverrides.Remove(key);
+
+        if (language.HasValue)
+            this.PluginClientLanguageOverrides[internalName] = language.Value;
     }
 
     /// <summary>
@@ -670,6 +720,13 @@ internal sealed class DalamudConfiguration : IInternalDisposableService
     {
         // Unsure of the cause, but a null URL repo is possible
         this.ThirdRepoList.RemoveAll(repo => repo.Url.IsNullOrEmpty());
+
+        this.PluginClientLanguageOverrides ??= [];
+        var invalidLanguageKeys = this.PluginClientLanguageOverrides.Keys
+            .Where(string.IsNullOrWhiteSpace)
+            .ToArray();
+        foreach (var key in invalidLanguageKeys)
+            this.PluginClientLanguageOverrides.Remove(key);
     }
 
     private void Save()

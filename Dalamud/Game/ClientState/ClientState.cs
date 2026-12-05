@@ -11,6 +11,7 @@ using Dalamud.Hooking;
 using Dalamud.IoC;
 using Dalamud.IoC.Internal;
 using Dalamud.Logging.Internal;
+using Dalamud.Plugin.Internal.Types;
 using Dalamud.Plugin.Services;
 using Dalamud.Utility;
 
@@ -454,14 +455,21 @@ internal sealed unsafe class ClientState : IInternalDisposableService, IClientSt
 #pragma warning restore SA1015
 internal class ClientStatePluginScoped : IInternalDisposableService, IClientState
 {
+    private readonly LocalPlugin localPlugin;
+
     [ServiceManager.ServiceDependency]
     private readonly ClientState clientStateService = Service<ClientState>.Get();
+
+    [ServiceManager.ServiceDependency]
+    private readonly DalamudConfiguration configuration = Service<DalamudConfiguration>.Get();
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ClientStatePluginScoped"/> class.
     /// </summary>
-    internal ClientStatePluginScoped()
+    /// <param name="localPlugin">The plugin that owns this service.</param>
+    internal ClientStatePluginScoped(LocalPlugin localPlugin)
     {
+        this.localPlugin = localPlugin;
         this.clientStateService.ZoneInit += this.ZoneInitForward;
         this.clientStateService.TerritoryChanged += this.TerritoryChangedForward;
         this.clientStateService.MapIdChanged += this.MapIdChangedForward;
@@ -509,7 +517,9 @@ internal class ClientStatePluginScoped : IInternalDisposableService, IClientStat
     public event Action<ContentFinderCondition>? CfPop;
 
     /// <inheritdoc/>
-    public ClientLanguage ClientLanguage => this.clientStateService.ClientLanguage;
+    public ClientLanguage ClientLanguage =>
+        this.configuration.GetPluginClientLanguageOverride(this.localPlugin.InternalName)
+        ?? this.clientStateService.ClientLanguage;
 
     /// <inheritdoc/>
     public uint TerritoryType => this.clientStateService.TerritoryType;
