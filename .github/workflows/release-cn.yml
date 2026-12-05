@@ -2,7 +2,7 @@ name: Build and Release Dalamud (CN)
 
 on:
   push:
-    branches: [cn_dev]
+    branches: [cn]
     tags: ['cn-*']
   workflow_dispatch:
     inputs:
