@@ -2178,14 +2178,13 @@ int main() {
         config.hInstance = GetModuleHandleW(nullptr);
         config.dwFlags = TDF_ENABLE_HYPERLINKS | TDF_CAN_BE_MINIMIZED | TDF_ALLOW_DIALOG_CANCELLATION | TDF_USE_COMMAND_LINKS | TDF_NO_DEFAULT_RADIO_BUTTON;
         config.pszMainIcon = MAKEINTRESOURCE(IDI_ICON1);
-        config.pszMainInstruction = L"An error in the game occurred";
+        config.pszMainInstruction = L"\x6E38\x620F\x53D1\x751F\x81F4\x547D\x9519\x8BEF";
         config.pszContent = (L""
-            R"aa(The game has to close. This error may be caused by a faulty plugin, a broken mod, any other third-party tool, or simply a bug in the game.)aa" "\n"
+            L"\x6E38\x620F\x5FC5\x987B\x5173\x95ED\x3002\x53D1\x751F\x7684\x539F\x56E0\x53EF\x80FD\x662F\x67D0\x4E2A\x51FA\x9519\x7684\x63D2\x4EF6\x3001\x635F\x574F\x7684 Mod\x3001\x5176\x4ED6\x7B2C\x4E09\x65B9\x5DE5\x5177\xFF0C\x6216\x6E38\x620F\x672C\x8EAB\x7684 Bug\x3002" "\n"
             "\n"
-            R"aa(Try running a game repair in XIVLauncher by right clicking the login button, and disabling plugins you don't need. Please also check your antivirus, see our <a href="help">help site</a> for more information.)aa" "\n"
+            L"\x8BF7\x5C1D\x8BD5\x5728 XIVLauncher \x8BBE\x7F6E\x4E2D\x68C0\x67E5\x6E38\x620F\x6587\x4EF6\x5B8C\x6574\x6027\xFF0C\x5E76\x505C\x7528\x4E0D\x9700\x8981\x7684\x63D2\x4EF6\x3002\x540C\x65F6\x8BF7\x68C0\x67E5\x6740\x6BD2\x8F6F\x4EF6\x8BBE\x7F6E\xFF0C\x8BE6\x60C5\x8BF7\x67E5\x770B" R"aa(<a href="help">)aa" L"\x5E2E\x52A9\x6587\x6863" R"aa(</a>)aa" L"\x3002" "\n"
             "\n"
-            R"aa(For further assistance, please upload <a href="exporttspack">a troubleshooting pack</a> to our <a href="discord">Discord server</a>.)aa" "\n"
-
+            L"\x5982\x9700\x8FDB\x4E00\x6B65\x6392\x67E5\xFF0C\x8BF7\x5BFC\x51FA" R"aa(<a href="exporttspack">)aa" L"\x6545\x969C\x6392\x67E5\x5305" R"aa(</a>)aa" L"\x5E76\x5728" R"aa(<a href="discord">)aa" L" GitHub Issues " R"aa(</a>)aa" L"\x63D0\x4EA4\x53CD\x9988\x3002" "\n"
         );
         config.pButtons = buttons;
         config.cButtons = ARRAYSIZE(buttons);
@@ -2232,7 +2231,7 @@ int main() {
                     } else if (link == L"exporttspack") {
                         export_tspack(hwnd, logDir, ws_to_u8(log.str()), troubleshootingPackData);
                     } else if (link == L"discord") {
-                        ShellExecuteW(hwnd, nullptr, L"https://goat.place", nullptr, nullptr, SW_SHOW);
+                        ShellExecuteW(hwnd, nullptr, L"https://github.com/lizvik/Dalamud/issues", nullptr, nullptr, SW_SHOW);
                     } else if (link == L"resume") {
                         attemptResume = true;
                         DestroyWindow(hwnd);

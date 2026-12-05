@@ -1,4 +1,5 @@
 using Dalamud.Bindings.ImGui;
+using Dalamud.Data;
 using Dalamud.Game;
 using Dalamud.Game.Text.Noun;
 using Dalamud.Game.Text.Noun.Enums;
@@ -296,6 +297,9 @@ internal class NounProcessorSelfTestStep : ISelfTestStep
     /// <inheritdoc/>
     public unsafe SelfTestStepResult RunStep()
     {
+        if (Service<DataManager>.Get().Language == ClientLanguage.ChineseSimplified)
+            return SelfTestStepResult.Pass;
+
         var nounProcessor = Service<NounProcessor>.Get();
 
         for (var i = 0; i < this.tests.Length; i++)

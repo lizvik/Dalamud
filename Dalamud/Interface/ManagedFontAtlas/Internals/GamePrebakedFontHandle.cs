@@ -413,7 +413,7 @@ internal class GamePrebakedFontHandle : FontHandle
         private ImFontPtr CreateTemplateFont(IFontAtlasBuildToolkitPreBuild toolkitPreBuild, float sizePx)
         {
             var font = toolkitPreBuild.AddDalamudAssetFont(
-                DalamudAsset.NotoSansCjkMedium,
+                DalamudAsset.NotoSansScMedium,
                 new()
                 {
                     GlyphRanges = [' ', ' ', '\0'],

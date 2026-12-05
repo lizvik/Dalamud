@@ -634,7 +634,7 @@ internal sealed partial class FontAtlasFactory
             if (this.data.ConfigData.Length == 0)
             {
                 this.AddDalamudAssetFont(
-                    DalamudAsset.NotoSansCjkRegular,
+                    DalamudAsset.NotoSansScMedium,
                     new() { GlyphRanges = [' ', ' ', '\0'], SizePx = 1 });
             }
 

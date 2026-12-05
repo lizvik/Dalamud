@@ -52,14 +52,14 @@ namespace Dalamud.Injector
                 DalamudStartInfo? startInfo = null;
                 if (args.Count == 1)
                 {
+    #if DEBUG
                     // No command defaults to inject
                     args.Add("inject");
                     args.Add("--all");
-
-    #if !DEBUG
-                    args.Add("--warn");
+    #else
+                    Log.Error("You must provide at least one argument.");
+                    return 1;
     #endif
-
                 }
                 else if (int.TryParse(args[1], out var _))
                 {
@@ -306,6 +306,7 @@ namespace Dalamud.Injector
             var platformStr = startInfo.Platform.ToString().ToLowerInvariant();
             var unhandledExceptionStr = startInfo.UnhandledException.ToString().ToLowerInvariant();
             var troubleshootingData = "{\"empty\": true, \"description\": \"No troubleshooting data supplied.\"}";
+            var launcherDirectory = startInfo.LauncherDirectory;
 
             // env vars are brought in prior to launch args, since args can override them.
             if (EnvironmentUtils.TryGetEnvironmentVariable("XL_PLATFORM", out var xlPlatformEnv))
@@ -361,6 +362,10 @@ namespace Dalamud.Injector
                 {
                     unhandledExceptionStr = args[i][key.Length..];
                 }
+                else if (args[i].StartsWith(key = "--launcher-directory="))
+                {
+                    launcherDirectory = args[i][key.Length..];
+                }
                 else
                 {
                     continue;
@@ -371,8 +376,9 @@ namespace Dalamud.Injector
             }
 
             var appDataDir = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-            var xivlauncherDir = Path.Combine(appDataDir, "XIVLauncher");
+            var xivlauncherDir = Path.Combine(appDataDir, "XIVLauncherCN");
 
+            launcherDirectory ??= xivlauncherDir;
             workingDirectory ??= Directory.GetCurrentDirectory();
             configurationPath ??= Path.Combine(xivlauncherDir, "dalamudConfig.json");
             pluginDirectory ??= Path.Combine(xivlauncherDir, "installedPlugins");
@@ -406,6 +412,10 @@ namespace Dalamud.Injector
             else if (languageStr[0..(len = Math.Min(languageStr.Length, (key = "français").Length))] == key[0..len])
             {
                 clientLanguage = ClientLanguage.French;
+            }
+            else if (languageStr[0..(len = Math.Min(languageStr.Length, (key = "chinesesimplified").Length))] == key[0..len])
+            {
+                clientLanguage = ClientLanguage.ChineseSimplified;
             }
             else if (int.TryParse(languageStr, out var languageInt) && Enum.IsDefined((ClientLanguage)languageInt))
             {
@@ -453,6 +463,7 @@ namespace Dalamud.Injector
             startInfo.TroubleshootingPackData = troubleshootingData;
             startInfo.LogName = logName;
             startInfo.LogPath = logPath;
+            startInfo.LauncherDirectory = launcherDirectory;
 
             // TODO: XL should set --logpath to its roaming path. We are only doing this here until that's rolled out.
 #if DEBUG
@@ -1402,7 +1413,7 @@ namespace Dalamud.Injector
         private static string? FindGamePathFromLauncherConfig()
         {
             var appDataDir = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-            var xivlauncherDir = Path.Combine(appDataDir, "XIVLauncher");
+            var xivlauncherDir = Path.Combine(appDataDir, "XIVLauncherCN");
             var launcherConfigPath = Path.Combine(xivlauncherDir, "launcherConfigV3.json");
 
             if (!File.Exists(launcherConfigPath))

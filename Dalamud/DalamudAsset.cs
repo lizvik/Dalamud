@@ -132,6 +132,21 @@ public enum DalamudAsset
     NotoSansCjkMedium = 2000,
 
     /// <summary>
+    /// <see cref="DalamudAssetPurpose.Font"/>: Noto Sans CJK Regular.
+    /// </summary>
+    [DalamudAsset(DalamudAssetPurpose.Font)]
+    [DalamudAssetPath("UIRes", "NotoSansCJK-Regular.ttc")]
+    NotoSansCjkRegular = 2001,
+
+    /// <summary>
+    /// <see cref="DalamudAssetPurpose.Font"/>: Legacy alias for the Noto Sans CJK regular font.
+    /// </summary>
+    [Obsolete("Use NotoSansCjkRegular instead.")]
+    [DalamudAsset(DalamudAssetPurpose.Font)]
+    [DalamudAssetPath("UIRes", "NotoSansCJK-Regular.ttc")]
+    NotoSansKrRegular = 2001,
+
+    /// <summary>
     /// <see cref="DalamudAssetPurpose.TextureFromPng"/>: Atlas containing badges.
     /// </summary>
     [DalamudAsset(DalamudAssetPurpose.TextureFromPng)]
@@ -139,11 +154,19 @@ public enum DalamudAsset
     BadgeAtlas = 1015,
 
     /// <summary>
-    /// <see cref="DalamudAssetPurpose.Font"/>: Noto Sans CJK Regular.
+    /// <see cref="DalamudAssetPurpose.TextureFromPng"/>: Missing-font help image.
+    /// </summary>
+    [DalamudAsset(DalamudAssetPurpose.TextureFromPng)]
+    [DalamudAssetPath("UIRes", "missingFont.png")]
+    MissingFontTips = 1014,
+
+    /// <summary>
+    /// <see cref="DalamudAssetPurpose.Font"/>: Noto Sans CJK SC Medium.
     /// </summary>
     [DalamudAsset(DalamudAssetPurpose.Font)]
-    [DalamudAssetPath("UIRes", "NotoSansCJK-Regular.ttc")]
-    NotoSansCjkRegular = 2001,
+    [DalamudAssetPath("UIRes", "NotoSansCJKsc-Medium.otf")]
+    [DalamudAssetPath("UIRes", "NotoSansCJKsc-Regular.otf")]
+    NotoSansScMedium = 2005,
 
     /// <summary>
     /// <see cref="DalamudAssetPurpose.Font"/>: Inconsolata Regular.

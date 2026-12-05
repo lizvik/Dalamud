@@ -1,0 +1,152 @@
+name: Build and Release Dalamud (CN)
+
+on:
+  push:
+    branches: [cn_dev]
+    tags: ['cn-*']
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Publish GitHub Release (latest.zip + version.json)'
+        type: boolean
+        default: true
+      tag_name:
+        description: 'Optional release tag (defaults to cn-<DalamudVersion>-<shortsha>)'
+        type: string
+        required: false
+
+concurrency:
+  group: release_dalamud_cn_${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    name: Build Native + Managed (Release) & Publish
+    runs-on: windows-2025
+    permissions:
+      contents: write
+    env:
+      CONFIGURATION: Release
+    steps:
+      - name: Checkout Dalamud (with submodules)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Define VERSION
+        shell: pwsh
+        run: |
+          $commit = $env:GITHUB_SHA.Substring(0, 7)
+          $repoName = $env:GITHUB_REPOSITORY -replace '.*/'
+          $branch = $env:GITHUB_REF_NAME
+          Set-Content -Path VERSION -Value @($repoName, $branch, $commit)
+
+      - name: Build native projects (Dalamud.Boot, DalamudCrashHandler, cimgui*)
+        shell: pwsh
+        run: |
+          cmake --preset vs2026
+          cmake --build build --config $env:CONFIGURATION -- "/clp:NoSummary;ForceNoAlign"
+
+      - name: Build managed projects (Dalamud, Dalamud.Injector)
+        shell: pwsh
+        run: |
+          dotnet build Dalamud/Dalamud.csproj -c $env:CONFIGURATION -tl:off "/clp:NoSummary;ForceNoAlign"
+          dotnet build Dalamud.Injector/Dalamud.Injector.csproj -c $env:CONFIGURATION -tl:off "/clp:NoSummary;ForceNoAlign"
+
+      - name: Run unit tests
+        shell: pwsh
+        run: dotnet test Dalamud.Test/Dalamud.Test.csproj -c $env:CONFIGURATION -tl:off -p:WarningLevel=0
+
+      - name: Package latest.zip, hashes.json and version.json
+        id: pkg
+        shell: pwsh
+        run: |
+          $csproj = [xml](Get-Content 'Dalamud/Dalamud.csproj')
+          $assemblyVer = ($csproj.Project.PropertyGroup.DalamudVersion | Where-Object { $_ } | Select-Object -First 1).Trim()
+          $gameVer = (Get-Content 'CN_GAME_VERSION' -Raw).Trim()
+          $runtimeVer = (Get-Content 'CN_RUNTIME_VERSION' -Raw).Trim()
+          $shortSha = $env:GITHUB_SHA.Substring(0, 7)
+
+          if ('${{ github.event_name }}' -eq 'workflow_dispatch' -and '${{ inputs.tag_name }}' -ne '') {
+            $tag = '${{ inputs.tag_name }}'
+          } elseif ('${{ github.ref_type }}' -eq 'tag') {
+            $tag = '${{ github.ref_name }}'
+          } else {
+            $tag = "cn-$assemblyVer-$shortSha"
+          }
+
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $stage = Join-Path (Get-Location) 'dist/stage'
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+
+          # Stage bin/Release contents (excluding debug symbols)
+          Get-ChildItem 'bin/Release' | Where-Object {
+            $_.Name -notlike '*.pdb' -and
+            $_.Name -notlike '*.ipdb' -and
+            $_.Name -notlike '*.iobj' -and
+            $_.Name -ne 'hashes.json'
+          } | Copy-Item -Destination $stage -Recurse -Force
+
+          # Generate hashes.json inside staged folder so latest.zip and hashes.json match 100%
+          $repoRoot = Get-Location
+          & "$repoRoot/tools/create_hashlist.ps1" $stage
+          Set-Location $repoRoot
+
+          Compress-Archive -Path "$stage/*" -DestinationPath 'dist/latest.zip' -Force
+          Copy-Item "$stage/hashes.json" 'dist/hashes.json' -Force
+
+          $downloadUrl = "https://github.com/$($env:GITHUB_REPOSITORY)/releases/download/$tag/latest.zip"
+          $versionInfo = [ordered]@{
+            AssemblyVersion = $assemblyVer
+            SupportedGameVer = $gameVer
+            RuntimeVersion = $runtimeVer
+            RuntimeRequired = $true
+            Track = 'release'
+            DisplayName = 'Release (CN)'
+            Key = ''
+            DownloadUrl = $downloadUrl
+            IsApplicableForCurrentGameVer = $true
+          }
+          $versionInfo | ConvertTo-Json -Depth 4 | Set-Content -Path 'dist/version.json' -Encoding utf8
+
+          Write-Output "tag=$tag" >> $env:GITHUB_OUTPUT
+          Write-Output "assembly_ver=$assemblyVer" >> $env:GITHUB_OUTPUT
+          Write-Output "game_ver=$gameVer" >> $env:GITHUB_OUTPUT
+          Write-Host "Generated version.json:"
+          Get-Content 'dist/version.json'
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dalamud-cn-release
+          path: |
+            dist/latest.zip
+            dist/version.json
+            dist/hashes.json
+
+      - name: Publish GitHub Release
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.publish_release }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = '${{ steps.pkg.outputs.tag }}'
+          $assemblyVer = '${{ steps.pkg.outputs.assembly_ver }}'
+          $gameVer = '${{ steps.pkg.outputs.game_ver }}'
+          $title = "Dalamud CN $assemblyVer ($gameVer)"
+          $notes = "Automated CN build of Dalamud $assemblyVer.`n- Supported CN Game Version: $gameVer`n- Commit: ${{ github.sha }}"
+          if (gh release view $tag 2>$null) { gh release delete $tag --yes }
+          gh release create $tag `
+            dist/latest.zip `
+            dist/version.json `
+            dist/hashes.json `
+            --title "$title" `
+            --notes "$notes" `
+            --target "${{ github.sha }}" `
+            --latest

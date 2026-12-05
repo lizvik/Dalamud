@@ -27,4 +27,9 @@ public enum ClientLanguage
     /// Indicating a French game client.
     /// </summary>
     French,
+
+    /// <summary>
+    /// Indicating a Simplified Chinese game client.
+    /// </summary>
+    ChineseSimplified,
 }

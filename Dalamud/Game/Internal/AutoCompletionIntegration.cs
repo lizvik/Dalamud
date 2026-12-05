@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 
@@ -13,6 +14,10 @@ using FFXIVClientStructs.FFXIV.Component.Completion;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using FFXIVClientStructs.Interop;
 
+using Iced.Intel;
+
+using static Iced.Intel.AssemblerRegisters;
+
 namespace Dalamud.Game.Internal;
 
 /// <summary>
@@ -25,6 +30,8 @@ internal sealed unsafe class AutoCompletionIntegration : IInternalDisposableServ
     // as raw strings instead of as lookups into an EXD sheet
     private const int GroupNumber = 0xFF;
 
+    private static MyHookDelegate callback = null!;
+
     [ServiceManager.ServiceDependency]
     private readonly CommandManager commandManager = Service<CommandManager>.Get();
 
@@ -35,7 +42,7 @@ internal sealed unsafe class AutoCompletionIntegration : IInternalDisposableServ
 
     private EntryStrings? dalamudCategory;
 
-    private Hook<AtkTextInput.Delegates.OpenCompletion> openSuggestionsHook;
+    private AsmHook openSuggestionsHook;
     private Hook<CompletionModule.Delegates.GetSelection>? getSelectionHook;
 
     /// <summary>
@@ -46,6 +53,12 @@ internal sealed unsafe class AutoCompletionIntegration : IInternalDisposableServ
     {
         this.framework.RunOnTick(this.Setup);
     }
+
+    /// <summary>
+    /// Invokes the completion data update injected by the CN client hook.
+    /// </summary>
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void MyHookDelegate();
 
     /// <inheritdoc/>
     void IInternalDisposableService.DisposeService()
@@ -72,9 +85,19 @@ internal sealed unsafe class AutoCompletionIntegration : IInternalDisposableServ
 
         this.dalamudCategory = new EntryStrings("【Dalamud】");
 
-        this.openSuggestionsHook = Hook<AtkTextInput.Delegates.OpenCompletion>.FromAddress(
-            (nint)AtkTextInput.MemberFunctionPointers.OpenCompletion,
-            this.OpenSuggestionsDetour);
+        var openSuggestionsAddress = Service<TargetSigScanner>.Get().ScanText("4C 8D 86 ?? ?? ?? ?? 48 8B CE 48 8D 96 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B 4E");
+        callback = this.UpdateCompletionData;
+        var callbackPtr = Marshal.GetFunctionPointerForDelegate(callback);
+
+        var assembler = new Assembler(64);
+        assembler.mov(rax, (ulong)callbackPtr);
+        assembler.call(rax);
+        var stream = new MemoryStream();
+        var writer = new StreamCodeWriter(stream);
+        assembler.Assemble(writer, 0);
+        var bytes = stream.ToArray();
+
+        this.openSuggestionsHook = new AsmHook(openSuggestionsAddress, bytes, "openSuggestionsAsmHook");
 
         this.getSelectionHook = Hook<CompletionModule.Delegates.GetSelection>.FromAddress(
             (nint)uiModule->CompletionModule.VirtualTable->GetSelection,
@@ -82,12 +105,6 @@ internal sealed unsafe class AutoCompletionIntegration : IInternalDisposableServ
 
         this.openSuggestionsHook.Enable();
         this.getSelectionHook.Enable();
-    }
-
-    private void OpenSuggestionsDetour(AtkTextInput* thisPtr)
-    {
-        this.UpdateCompletionData();
-        this.openSuggestionsHook!.Original(thisPtr);
     }
 
     private int GetSelectionDetour(CompletionModule* thisPtr, CategoryData.CompletionDataStruct* dataStructs, int index, Utf8String* outputString, Utf8String* outputDisplayString)
