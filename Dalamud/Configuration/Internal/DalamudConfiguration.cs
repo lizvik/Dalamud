@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
@@ -21,6 +22,7 @@ using Dalamud.Logging.Internal;
 using Dalamud.NativeUi.Classes;
 using Dalamud.Plugin.Internal.AutoUpdate;
 using Dalamud.Plugin.Internal.Profiles;
+using Dalamud.Plugin.Services;
 using Dalamud.Storage;
 using Dalamud.Utility;
 using Newtonsoft.Json;
@@ -452,6 +454,12 @@ internal sealed class DalamudConfiguration : IInternalDisposableService
     public List<AutoUpdatePreference> PluginAutoUpdatePreferences { get; set; } = [];
 
     /// <summary>
+    /// Gets or sets the changelogs of installed plugin versions, by WorkingPluginId.
+    /// Used to show the changelog of the current version when an update is available.
+    /// </summary>
+    public ConcurrentDictionary<Guid, InstalledPluginChangelog> InstalledPluginChangelogs { get; set; } = new();
+
+    /// <summary>
     /// Gets or sets a value indicating whether the FFXIV window should be toggled to immersive mode.
     /// </summary>
     public bool WindowIsImmersive { get; set; } = false;
@@ -548,11 +556,21 @@ internal sealed class DalamudConfiguration : IInternalDisposableService
     /// Gets or sets addon config entries, used to determine where a custom native window will open at.
     /// </summary>
     public Dictionary<string, AddonConfig> AddonConfigEntries { get; set; } = [];
-  
+
     /// <summary>
     /// Gets or sets the corner of the title screen that badges are shown from.
     /// </summary>
     public BadgeCorner TitleScreenBadgeCorner { get; set; } = BadgeCorner.TopRight;
+
+    /// <summary>
+    /// Gets or sets a orderd list of plugin entries for <see cref="ITooltip"/> service.
+    /// </summary>
+    public List<string> TooltipOrder { get; set; } = [];
+
+    /// <summary>
+    /// Gets or sets a list plugins that the user has disabled custom tooltips for.
+    /// </summary>
+    public List<string> TooltipIgnore { get; set; } = [];
 
     /// <summary>
     /// Gets or sets a map of plugin internal names to overridden client languages.
